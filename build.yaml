@@ -1,0 +1,21 @@
+# This file generates the build matrix
+# ZMK main + DYA branch (Zephyr 4.1) uses hardware model v2 board names:
+#   nice_nano_v2 -> nice_nano//zmk
+#
+# snippet 说明：
+#   - nrf52840-nosd      ：适配 no-SoftDevice（MBR-only）bootloader，应用从 0x1000 启动。
+#                          本键盘的 Adafruit nRF52 bootloader 是 no-SoftDevice 版本
+#                          （INFO_UF2.TXT 里 SoftDevice: not found），必须加这个。
+#   - studio-rpc-usb-uart：提供 ZMK Studio 的 USB CDC-ACM 端点，让 https://zmk.studio
+#                          能通过 USB 连接右侧（central）半在线改键。
+---
+include:
+  - board: nice_nano//zmk
+    shield: charybdis_nano_left
+    snippet: nrf52840-nosd
+  - board: nice_nano//zmk
+    shield: charybdis_nano_right
+    snippet: nrf52840-nosd studio-rpc-usb-uart
+  - board: nice_nano//zmk
+    shield: settings_reset
+    snippet: nrf52840-nosd

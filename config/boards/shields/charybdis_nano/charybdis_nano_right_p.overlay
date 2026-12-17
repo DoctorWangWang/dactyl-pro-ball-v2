@@ -1,0 +1,2 @@
+/* 右手 peripheral 复用中央版的板级定义与轨迹球配置 */
+#include "charybdis_nano_right.overlay"

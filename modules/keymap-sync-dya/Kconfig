@@ -1,0 +1,47 @@
+config ZMK_KEYMAP_SYNC_DYA
+	bool "Sync keymap bindings between the dual-image slots and the 2.4G dongle"
+	depends on SETTINGS
+	help
+	  Keeps the keymap edited in BLE/wired mode (right half, slot A) and the
+	  keymap used in 2.4G mode (dongle, ESB central) in sync.
+
+	  The right half is the authority: its slot A records saved edits (binding
+	  + per-entry Lamport version) in the shared NVS_A partition. Slot B
+	  (ESB peripheral) mirrors the entry tables with the dongle over a small
+	  side channel on the ESB link; the dongle applies received entries to its
+	  own keymap and writes its own edits back into NVS_A so the next slot A
+	  boot picks them up. Offline edits need no pending flag: the tables are
+	  compared by digest on every 2.4G hello.
+
+if ZMK_KEYMAP_SYNC_DYA
+
+choice ZMK_KEYMAP_SYNC_DYA_ROLE
+	prompt "Keymap sync role"
+	default ZMK_KEYMAP_SYNC_DYA_ROLE_AUTHORITY
+	help
+	  Which firmware image this is.
+
+config ZMK_KEYMAP_SYNC_DYA_ROLE_AUTHORITY
+	bool "Slot A right half (BLE / wired): keymap authority"
+
+config ZMK_KEYMAP_SYNC_DYA_ROLE_RELAY
+	bool "Slot B right half (2.4G ESB peripheral): relay to the dongle"
+
+config ZMK_KEYMAP_SYNC_DYA_ROLE_DONGLE
+	bool "2.4G dongle (ESB central): replica"
+endchoice
+
+config ZMK_KEYMAP_SYNC_DYA_LAYERS
+	int "Number of synced layers (layer ids 0..N-1)"
+	default 6
+
+config ZMK_KEYMAP_SYNC_DYA_KEYS
+	int "Key positions per layer (storage indices)"
+	default 61
+
+config ZMK_KEYMAP_SYNC_DYA_RIGHT_PIPE
+	int "Dongle ESB pipe of the right half"
+	default 1
+	depends on ZMK_KEYMAP_SYNC_DYA_ROLE_DONGLE
+
+endif # ZMK_KEYMAP_SYNC_DYA

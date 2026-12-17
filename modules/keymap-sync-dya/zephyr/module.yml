@@ -1,0 +1,4 @@
+name: keymap-sync-dya
+build:
+  cmake: .
+  kconfig: Kconfig

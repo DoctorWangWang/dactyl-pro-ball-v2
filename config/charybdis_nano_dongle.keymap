@@ -1,0 +1,149 @@
+/* 2.4G（ESB）接收器的默认键位：与右手 central 完全一致，
+ * 只把 Layer 3 里蓝牙 / 输出切换相关的那几个键删掉（接收器 CONFIG_ZMK_BLE=n，
+ * 没有 &bt 和 &out 这两个 behavior），其余 5 层逐键相同。 */
+#include <behaviors/mouse_keys.dtsi>
+#include <behaviors/rgb_effects.dtsi>
+#include <dt-bindings/zmk/mouse.h>
+#include <dt-bindings/zmk/rgb_effects.h>
+#include <dt-bindings/zmk/ext_power.h>
+#include <dt-bindings/input/input-event-codes.h>
+#include <behaviors.dtsi>
+#include <dt-bindings/zmk/bt.h>
+#include <dt-bindings/zmk/keys.h>
+#include <dt-bindings/zmk/outputs.h>
+#include <dt-bindings/zmk/pointing.h>
+
+
+
+#define DEFAULT 0
+#define NUMBER  1
+#define SYMBOL  2
+#define MOUSE  3
+
+&lt {
+    tapping-term-ms = <200>;
+    flavor = "balanced";
+    quick-tap-ms = <170>;
+};
+
+/ {
+
+    combos {
+        compatible = "zmk,combos";
+
+        combo_esc {
+            timeout-ms = <50>;
+            key-positions = <>;
+            bindings = <&mkp LCLK>;
+        };
+
+        combo_rgui {
+            timeout-ms = <50>;
+            key-positions = <>;
+            bindings = <&mkp MCLK>;
+        };
+
+        combo_LSHFT {
+            timeout-ms = <50>;
+            key-positions = <>;
+            bindings = <&mkp RCLK>;
+        };
+
+        combo_2 {
+            timeout-ms = <50>;
+            key-positions = <>;
+            bindings = <&kp N2 >;
+        };
+
+        combo_GUI {
+            timeout-ms = <50>;
+            key-positions = <>;
+            bindings = <&tog 1>;
+        };
+    };
+
+    keymap {
+        compatible = "zmk,keymap";
+
+        /* 层序（按 DYA 2026-12-13 截图固化）：
+         * Layer 1 = 鼠标层，Layer 2 = F 键 / 小键盘 / 灯效，
+         * Layer 3 = 蓝牙 / 输出 / 复位，Layer 4/5 = 空。 */
+        default_layer {
+            label = "Layer 0";
+            bindings = <
+&lt 2 ESC   &kp N1   &kp N2   &kp N3   &kp N4   &kp N5    &kp N6   &kp N7   &kp N8    &kp N9   &kp N0   &lt 2 MINUS
+&lt 3 TAB   &kp Q    &kp W    &kp E    &kp R    &kp T     &kp Y    &kp U    &kp I     &kp O    &kp P    &lt 3 EQUAL
+&kp LSHFT   &kp A    &kp S    &kp D    &kp F    &kp G     &kp H    &kp J    &kp K     &kp L    &kp SEMI &kp SQT
+&kp CAPS    &kp Z    &kp X    &kp C    &kp V    &kp B     &kp N    &kp M    &kp COMMA &kp DOT  &kp FSLH &kp BSLH
+&kp LC(C)   &kp LC(V)   &lt 2 BSPC   &kp SPACE   &kp RET   &kp LBKT   &kp RBKT
+&kp GRAVE   &kp LALT    &mt LCTRL TAB   &lt 3 DELETE   &mo 1   &kp LALT
+            >;
+        };
+
+        number_layer {
+            label = "Layer 1";
+            bindings = <
+&trans  &trans  &trans  &none   &trans  &trans   &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &msc SCRL_UP  &trans  &trans   &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &mkp LCLK  &mkp MCLK  &mkp RCLK  &trans   &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &msc SCRL_DOWN  &trans  &trans   &mkp LCLK  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans
+&studio_unlock  &none  &trans  &trans  &kp N1  &studio_unlock
+            >;
+        };
+
+        symbol_layer {
+            label = "Layer 2";
+            bindings = <
+&kp F1  &kp F2  &kp F3  &kp F4  &kp F5  &kp F6    &none  &kp KP_NUM  &kp KP_SLASH  &kp KP_ASTERISK  &kp KP_MINUS  &none
+&kp F7  &kp F8  &kp F9  &kp F10  &kp F11  &kp F12    &none  &kp KP_N7  &kp KP_N8  &kp KP_N9  &kp KP_PLUS  &none
+&none   &rgb_fx RGB_FX_BRI  &rgb_fx RGB_FX_HUI  &rgb_fx RGB_FX_SPI  &rgb_fx RGB_FX_SAI  &rgb_fx RGB_FX_EFR    &rgb_fx RGB_FX_EFF  &kp KP_N4  &kp KP_N5  &kp KP_N6  &kp KP_ENTER  &none
+&none   &rgb_fx RGB_FX_BRD  &rgb_fx RGB_FX_HUD  &rgb_fx RGB_FX_SPD  &rgb_fx RGB_FX_SAD  &rgb_fx RGB_FX_VCT    &rgb_fx RGB_FX_VCT  &kp KP_N1  &kp KP_N2  &kp KP_N3  &kp KP_ENTER  &none
+&none  &none  &none  &none  &none  &kp KP_N0  &kp KP_DOT
+&none  &none  &none  &none  &none  &none
+            >;
+        };
+
+        hotkey_layer {
+            label = "Layer 3";
+            bindings = <
+&none  &none  &none  &none  &none  &none    &none  &none  &none  &none  &none  &none
+&none  &none  &none  &none  &none  &none    &none  &none  &none  &none  &none  &none
+&bootloader  &none  &none  &none  &none  &none    &none  &none  &none  &none  &none  &bootloader
+&sys_reset  &none  &none  &none  &none  &none    &none  &none  &none  &none  &none  &sys_reset
+&none  &none  &none  &none  &none  &none  &none
+&none  &none  &none  &none  &none  &none
+            >;
+        };
+
+        layer_4 {
+            label = "Layer 4";
+            bindings = <
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans
+            >;
+        };
+
+        layer_5 {
+            label = "Layer 5";
+            bindings = <
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans  &trans
+&trans  &trans  &trans  &trans  &trans  &trans
+            >;
+        };
+
+
+
+    };
+};
+
+// Trackball runtime input processor overrides live in the shield overlay
+// (config/boards/shields/charybdis_nano/charybdis_nano_right.overlay).

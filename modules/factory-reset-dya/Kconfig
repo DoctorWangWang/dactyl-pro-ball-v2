@@ -1,0 +1,15 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: MIT
+
+config ZMK_FACTORY_RESET_KEY
+    bool "Key-triggered factory reset (wipes pairing info)"
+    depends on SETTINGS
+    default y
+    help
+      Provides the &factory_reset behavior. Pressing it erases the whole
+      settings partition (BLE bonds, split peer addresses, layer/RGB settings)
+      and reboots, matching the behaviour of a settings-reset firmware image.
+
+      On a split keyboard the central half also relays the request to the
+      peripheral so both halves are wiped, which is what allows a clean
+      re-pair afterwards.

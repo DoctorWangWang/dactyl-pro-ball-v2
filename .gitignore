@@ -1,0 +1,7 @@
+# build outputs / west workspace
+build/
+.build/
+.west/
+*.swp
+.DS_Store
+Thumbs.db

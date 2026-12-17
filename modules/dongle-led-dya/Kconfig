@@ -1,0 +1,10 @@
+config ZMK_DONGLE_LED_DYA
+    bool "Dongle status LED (boot blink + split link indicator)"
+    depends on GPIO
+    default n
+    help
+      Drives led0 on the receiver:
+        - 3 quick blinks at boot  -> firmware is actually running
+        - slow blink (1 Hz)       -> scanning, none of the peripherals connected
+        - double blink every 1.5s -> one peripheral connected
+        - solid on                -> both peripherals connected

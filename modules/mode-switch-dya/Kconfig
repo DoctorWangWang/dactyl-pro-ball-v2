@@ -1,0 +1,87 @@
+# 双镜像（蓝牙直连 / 2.4G）运行时切换
+
+config CHARYBDIS_DUAL
+    bool "Charybdis reboot-selectable dual images"
+    default n
+
+config CHARYBDIS_DUAL_SLOT
+    int "Image slot (0 = BLE direct central, 1 = 2.4G ESB peripheral)"
+    range 0 1
+    default 0
+    depends on CHARYBDIS_DUAL
+
+# 两个实体切换键的本地矩阵坐标 (row, col)，按住超过 HOLD_MS 触发。
+# 右手本地列 0..5 经 transform 的 col-offset=6 映射到全局列 6..11。
+# 钩子拿到的是本地坐标。默认放在主键区数字行：
+#   (0,0) -> 全局 RC(0,6) -> 物理位置 6（右手数字 6 键）
+#   (0,1) -> 全局 RC(0,7) -> 物理位置 7（右手数字 7 键）
+# 这两个键短按照常输出 6 / 7，只有按住超过 HOLD_MS 才切换镜像。
+config CHARYBDIS_DUAL_KEY_BLE_ROW
+    int "BLE switch key row"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_KEY_BLE_COL
+    int "BLE switch key column"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_KEY_2G_ROW
+    int "2.4G switch key row"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_KEY_2G_COL
+    int "2.4G switch key column"
+    default 1
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_HOLD_MS
+    int "Switch chord hold duration (ms)"
+    default 1000
+    depends on CHARYBDIS_DUAL
+
+# ---- 双键组合（chord）切换：两组键各自"同时按住"才触发 ----
+# 钩子拿到的是本地矩阵坐标。左手本地列 0..5；右手本地列 0..5 经
+# transform 的 col-offset=6 映射到全局列 6..11。
+# 原始位置：左手 BLE=RC(0,0)+RC(0,1)，2.4G=RC(1,0)+RC(1,1)；
+# 右手镜像到最右两列（col 5 / col 4）。
+config CHARYBDIS_DUAL_BLE_KEY_A_ROW
+    int "BLE chord key A row"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_BLE_KEY_A_COL
+    int "BLE chord key A column"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_BLE_KEY_B_ROW
+    int "BLE chord key B row"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_BLE_KEY_B_COL
+    int "BLE chord key B column"
+    default 1
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_2G_KEY_A_ROW
+    int "2.4G chord key A row"
+    default 1
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_2G_KEY_A_COL
+    int "2.4G chord key A column"
+    default 0
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_2G_KEY_B_ROW
+    int "2.4G chord key B row"
+    default 1
+    depends on CHARYBDIS_DUAL
+
+config CHARYBDIS_DUAL_2G_KEY_B_COL
+    int "2.4G chord key B column"
+    default 1
+    depends on CHARYBDIS_DUAL

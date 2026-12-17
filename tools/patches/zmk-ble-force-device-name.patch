@@ -1,0 +1,20 @@
+diff --git a/app/src/ble.c b/app/src/ble.c
+index ef4cb59..5218d98 100644
+--- a/app/src/ble.c
++++ b/app/src/ble.c
+@@ -745,6 +745,15 @@ static int zmk_ble_init(void) {
+         return err;
+     }
+ 
++#if IS_ENABLED(CONFIG_BT_DEVICE_NAME_DYNAMIC) && IS_ENABLED(CONFIG_BT_SETTINGS)
++    /* LOCAL PATCH: NVS 里的 "bt/name" 会盖掉编译期名字。
++     * bt_enable() 内的 settings 加载会把旧名字（例如改名前的 "64key-ball R"）
++     * 读进 bt_dev.name，之后广播就用它 —— 主机端"删除设备"重配也没用。
++     * 这里在 bt_enable 之后强制写回编译期名字；bt_set_name 内部会先比较，
++     * 名字一致时直接返回，不会反复写 NVS。 */
++    (void)bt_set_name(CONFIG_ZMK_KEYBOARD_NAME);
++#endif
++
+ #if IS_ENABLED(CONFIG_SETTINGS)
+     settings_register(&profiles_handler);
+     k_work_init_delayable(&ble_save_work, ble_save_profile_work);

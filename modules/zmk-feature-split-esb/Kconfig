@@ -1,0 +1,81 @@
+# Copyright 2026 Roman Kuzmitskii (@damex)
+# SPDX-License-Identifier: MIT
+
+menuconfig ZMK_SPLIT_ESB
+    bool "ZMK ESB split transport"
+    depends on ZMK_SPLIT
+    select ESB
+    help
+      Enhanced ShockBurst (2.4 GHz) split transport for one or more peripherals and a
+      single central. One ESB packet carries one complete split message.
+      ESB hardware ACK, retransmit and CRC provide reliability.
+
+if ZMK_SPLIT_ESB
+
+config ZMK_ESB_HID
+    bool "ESB HID output endpoint (central side)"
+    default n
+    depends on ZMK_SPLIT_ESB && ZMK_SPLIT_ROLE_CENTRAL
+    help
+      Expose the 2.4G link as a third HID output endpoint. A separate dongle
+      polls this device; the central answers each poll with the current HID
+      report in the ESB ACK payload, and the dongle replays it as USB HID.
+      Only meaningful on the split central (the half that owns the keymap).
+
+
+config ZMK_SPLIT_ESB_MAX_PAYLOAD
+    int "Max on-air payload bytes"
+    default 48
+    help
+      Must be >= the largest split message struct. A build assert checks this.
+
+config ZMK_SPLIT_ESB_HOPPING
+    bool "Enable adaptive ESB channel hopping"
+    default n
+    help
+      Enable adaptive channel selection and recovery scanning. Set this on both
+      the central and peripherals. When disabled, the link stays on its existing
+      fixed RF channel while peripheral keepalives continue normally.
+
+config ZMK_SPLIT_ESB_RX_QUEUE_SIZE
+    int "Received-packet ring depth (power of 2)"
+    default 16
+    help
+      Lock-free SPSC ring between the radio ISR and the dispatch thread. Must be
+      a power of 2. Deep enough to ride out dispatch stalls at the RX rate.
+
+config ZMK_SPLIT_ESB_RX_THREAD_STACK_SIZE
+    int "RX dispatch thread stack size"
+    default 1536
+    help
+      Dispatch thread decodes packets and forwards input events to the input
+      subsystem. Behavior-bound traffic is handed to the system workqueue, so
+      ZMK keymap and behavior code never runs on this stack.
+
+config ZMK_SPLIT_ESB_RX_THREAD_PRIORITY
+    int "RX dispatch thread priority"
+    default 2
+
+config ZMK_SPLIT_ESB_EVENT_QUEUE_SIZE
+    int "Central: behavior-bound event queue depth"
+    default 16
+    help
+      Key, sensor and battery events queue here for the system workqueue,
+      where ZMK behavior state lives. Input events bypass this queue.
+
+config ZMK_SPLIT_ESB_COMMAND_QUEUE_SIZE
+    int "Peripheral: inbound command queue depth"
+    default 8
+    help
+      Central commands (behavior invocations, HID indicators) queue here for
+      the system workqueue.
+
+config ZMK_SPLIT_ESB_PRIORITY
+    int "Split transport registration priority"
+    default 50
+
+module = ZMK_SPLIT_ESB
+module-str = ZMK ESB split transport
+source "subsys/logging/Kconfig.template.log_config"
+
+endif # ZMK_SPLIT_ESB

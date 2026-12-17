@@ -1,0 +1,4 @@
+name: dongle-led-dya
+build:
+  cmake: .
+  kconfig: Kconfig

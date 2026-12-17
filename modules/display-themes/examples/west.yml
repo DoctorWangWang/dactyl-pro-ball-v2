@@ -1,0 +1,7 @@
+# Merge this project into your existing manifest. Hardware is vendored locally.
+# Build scripts register hardware/prospector-zmk-module via ZMK_EXTRA_MODULES.
+manifest:
+  projects:
+    - name: zmk-prospector
+      url: https://github.com/S7venYoung/zmk-prospector
+      revision: codex/kblade-scanner-nine-themes

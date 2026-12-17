@@ -1,0 +1,138 @@
+/*
+ * Copyright (c) 2020 ZMK Contributors
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+#include "charybdis_nano.dtsi"
+/* 运行时宏（DYA「宏与组合键」）：behavior 节点只有 central 需要，
+ * 从机不执行 keymap binding，所以只放在右手/接收器的 overlay 里。 */
+#include <behaviors/runtime_macro.dtsi>
+
+&default_transform {
+    col-offset = <6>;
+};
+
+&kscan0 {
+    diode-direction = "col2row";
+    col-gpios
+        = <&pro_micro 4 (GPIO_ACTIVE_HIGH)> // COL0
+        , <&pro_micro 5 (GPIO_ACTIVE_HIGH)> // COL1
+        , <&pro_micro 6 (GPIO_ACTIVE_HIGH)> // COL2
+        , <&pro_micro 7 (GPIO_ACTIVE_HIGH)> // COL3
+        , <&pro_micro 8 (GPIO_ACTIVE_HIGH)> // COL4
+        , <&pro_micro 9 (GPIO_ACTIVE_HIGH)> // COL5
+    ;
+};
+
+&pinctrl {
+    spi0_default: spi0_default {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 8)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 17)>,
+                <NRF_PSEL(SPIM_MISO, 0, 17)>;
+        };
+    };
+
+    spi0_sleep: spi0_sleep {
+        group1 {
+            psels = <NRF_PSEL(SPIM_SCK, 0, 8)>,
+                <NRF_PSEL(SPIM_MOSI, 0, 17)>,
+                <NRF_PSEL(SPIM_MISO, 0, 17)>;
+            low-power-enable;
+        };
+    };
+};
+
+&spi0 {
+    status = "okay";
+    compatible = "nordic,nrf-spim";
+    pinctrl-0 = <&spi0_default>;
+    pinctrl-1 = <&spi0_sleep>;
+    pinctrl-names = "default", "sleep";
+    cs-gpios = <&gpio0 20 GPIO_ACTIVE_LOW>;
+
+    trackball: trackball@0 {
+        status = "okay";
+        compatible = "cormoran,pmw3610";
+        reg = <0>;
+        spi-max-frequency = <2000000>;
+        irq-gpios = <&gpio0 6 (GPIO_ACTIVE_LOW | GPIO_PULL_UP)>;
+        cpi = <1400>;
+        evt-type = <INPUT_EV_REL>;
+        x-input-code = <INPUT_REL_X>;
+        y-input-code = <INPUT_REL_Y>;
+        disable-burst-read;
+        /* 常驻 RUN：不进入 REST1/2/3，避免静止一段时间后首次转动的唤醒迟滞 */
+        force-awake;
+        settings-id = "ball";
+    };
+};
+
+/ {
+    trackball_listener: trackball_listener {
+        compatible = "zmk,input-listener";
+        device = <&trackball>;
+
+        input-processors = <&mouse_runtime_input_processor &scroll_runtime_input_processor>;
+
+        /* 只在 Layer 2（滚轮层）生效。原先是 layers = <1>，与自动鼠标层撞车：
+         * 轨迹球一进 Layer 1 就被 zip_xy_scaler 1/2 减半速度、还被
+         * scroll_runtime_input_processor 转成滚轮 —— 表现为"开了自动鼠标层就变慢"。 */
+        scroll_slow {
+            layers = <2>;
+            input-processors = <&zip_xy_scaler 1 2 &scroll_runtime_input_processor>;
+        };
+
+        snipe {
+            layers = <3>;
+            input-processors = <&zip_xy_scaler 1 2 &mouse_runtime_input_processor>;
+        };
+    };
+
+    trackball_layout: trackball_layout {
+        compatible = "cormoran,physical-layout-trackball";
+        display-name = "Trackball";
+        size = <170>;
+        x = <970>;
+        y = <580>;
+
+        linked-device-identifiers = "mouse", "scroll";
+        linked-subsystems = "cormoran_rip", "cormoran_rip";
+    };
+};
+
+// Must come after the RC() transform map above: runtime-input-processor.dtsi
+// pulls in dt-bindings/zmk/keys.h, which redefines RC() and would clash.
+#include <input/processors.dtsi>
+#include <input/processors/runtime-input-processor.dtsi>
+
+// Trackball runtime input processors (DYA Studio "Trackball" tab)
+// 临时鼠标层默认关闭：这里不写 temp-layer-enabled。
+// 想用时在 DYA「轨迹球」页把「临时层」打开即可（该开关存 NVS，优先于这里的默认值）。
+&mouse_runtime_input_processor {
+    /* 默认口径（与 DYA「轨迹球」页一致）：除 Layer 2（滚轮层）外全层生效。
+     * active-layers = 0 的语义是"所有层"，会连 Layer 2 一起吃掉，所以必须显式列。 */
+    active-layers = <(BIT(0) | BIT(1) | BIT(3) | BIT(4) | BIT(5))>;
+    /* 缩放 1.00x：不做软件倍率，速度完全由硬件 CPI 决定 */
+    scale-multiplier = <1>;
+    scale-divisor = <1>;
+    rotation-degrees = <0>;
+    /* 轨迹球一动自动切到 Layer 1（鼠标层：LCLK/MCLK/RCLK + MSC） */
+    temp-layer = <1>;
+    temp-layer-activation-delay-ms = <200>;
+    temp-layer-deactivation-delay-ms = <400>;
+    /* 临时层默认关闭：不写 temp-layer-enabled。轴吸附默认关闭：不写 axis-snap-mode。 */
+};
+
+&scroll_runtime_input_processor {
+    /* active-layers 必须和 scroll_slow.layers 一致，否则会在自动鼠标层（Layer 1）
+     * 上把位移改成滚轮。滚轮层统一在 Layer 2。 */
+    active-layers = <BIT(2)>;
+    x-codes = <INPUT_REL_X>;
+    y-codes = <INPUT_REL_Y>;
+    xy-to-scroll-enabled;
+    axis-snap-threshold = <100>;
+    /* 不设 temp-layer：自动层只由 mouse processor 管，否则两个 processor 会
+     * 互相抢层（1 → 2 连环跳），滚轮层靠按键 MO 2 进入。 */
+};

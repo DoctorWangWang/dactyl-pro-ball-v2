@@ -1,0 +1,10 @@
+/*
+ * eyelash_nano（MS88SF2 模组）的板载 LED 标签是 blue_led，没有 led0 别名。
+ * 给状态灯模块补一个标准别名，只在 eyelash 构建时使用。
+ */
+
+/ {
+    aliases {
+        led0 = &blue_led;
+    };
+};

@@ -1,0 +1,52 @@
+if SHIELD_CHARYBDIS_NANO_RIGHT
+
+config ZMK_KEYBOARD_NAME
+	default "64key-ball"
+
+# 右手默认当 split central（直连 BLE）。
+# 做 dongle 方案时用 -DCONFIG_ZMK_CHARYBDIS_RIGHT_PERIPHERAL=y 编成 peripheral。
+config ZMK_CHARYBDIS_RIGHT_PERIPHERAL
+	bool "Build right half as split peripheral (dongle mode)"
+	default n
+
+config ZMK_SPLIT_BLE_ROLE_CENTRAL
+	default y if !ZMK_CHARYBDIS_RIGHT_PERIPHERAL
+
+endif
+
+if SHIELD_CHARYBDIS_NANO_LEFT || SHIELD_CHARYBDIS_NANO_RIGHT || SHIELD_CHARYBDIS_NANO_RIGHT_P
+
+config ZMK_SPLIT
+	default y
+
+endif
+
+if SHIELD_CHARYBDIS_NANO_DONGLE
+
+config ZMK_KEYBOARD_NAME
+	default "Charybdis 2.4G"
+
+config ZMK_SPLIT
+	default y
+
+config ZMK_SPLIT_ROLE_CENTRAL
+	default y
+
+endif
+
+if SHIELD_CHARYBDIS_NANO_RIGHT_ESB || SHIELD_CHARYBDIS_NANO_LEFT_ESB
+
+config ZMK_SPLIT
+	default y
+
+endif
+
+if SHIELD_CHARYBDIS_NANO_RIGHT_24G
+
+config ZMK_SPLIT
+	default y
+
+config ZMK_SPLIT_ROLE_CENTRAL
+	default y
+
+endif

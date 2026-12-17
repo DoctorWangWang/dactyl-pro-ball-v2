@@ -1,0 +1,38 @@
+diff --git a/src/pmw3610.c b/src/pmw3610.c
+index cd809bc..3847ac5 100644
+--- a/src/pmw3610.c
++++ b/src/pmw3610.c
+@@ -946,7 +946,10 @@ static int on_activity_state(const zmk_event_t *eh) {
+         return 0;
+     }
+ 
+-    bool enable = state_ev->state == ZMK_ACTIVITY_ACTIVE ? 1 : 0;
++    /* 只在 SLEEP（默认 15min，射频已关）才释放 force-awake。
++     * IDLE（默认 30s 无输入）时若解除，传感器会马上按 downshift 下沉到 REST，
++     * 静止一段时间后的第一次转动就被 rest 唤醒迟滞吃掉（现象：要碰一下、等约 1s 才动）。 */
++    bool enable = state_ev->state != ZMK_ACTIVITY_SLEEP ? 1 : 0;
+     LOG_DBG("Change PMW3610 performance to %s", enable ? "active" : "inactive");
+     for (size_t i = 0; i < ARRAY_SIZE(pmw3610_devs); i++) {
+         const struct device *dev = pmw3610_devs[i];
+@@ -1105,7 +1108,20 @@ int pmw3610_set_cpi_runtime(const struct device *dev, uint32_t cpi) {
+ 
+     k_mutex_lock(&data->lock, K_FOREVER);
+     data->runtime.cpi = cpi;
+-    int err = data->ready ? pmw3610_set_cpi_locked(dev, cpi) : 0;
++    int err = 0;
++    if (data->ready) {
++        /* LOCAL PATCH: wake the sensor out of its REST downshift before the
++         * 0x7F / 0x7F / RES_STEP burst. Once the PMW3610 has downshifted it
++         * ACKs the SPI writes but ignores the new resolution, which showed up
++         * as "CPI only takes effect after a reboot" (at boot the init path
++         * calls set_performance() first). Force-awake for the write, then
++         * restore the user's own force-awake policy. */
++        pmw3610_set_performance(dev, true, true);
++        err = pmw3610_set_cpi_locked(dev, cpi);
++        pmw3610_set_performance(dev, true,
++                                data->runtime.force_awake &&
++                                    zmk_activity_get_state() == ZMK_ACTIVITY_ACTIVE);
++    }
+     k_mutex_unlock(&data->lock);
+     return err;
+ }

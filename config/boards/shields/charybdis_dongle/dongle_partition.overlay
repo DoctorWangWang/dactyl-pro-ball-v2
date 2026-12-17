@@ -1,0 +1,20 @@
+/*
+ * 只做分区覆盖，供 settings_reset 构型使用（xiao_ble 板 + settings_reset shield）。
+ * 与 charybdis_dongle.overlay 的分区部分保持一致：接收器是 Adafruit nRF52
+ * bootloader，app 从 0x1000 起，settings(storage) 在 0xec000。
+ */
+
+&uart0 {
+    status = "disabled";
+};
+
+/delete-node/ &reserved_partition_0;
+/delete-node/ &code_partition;
+
+&flash0 {
+    partitions {
+        code_partition: partition@1000 {
+            reg = <0x00001000 0x000eb000>;
+        };
+    };
+};

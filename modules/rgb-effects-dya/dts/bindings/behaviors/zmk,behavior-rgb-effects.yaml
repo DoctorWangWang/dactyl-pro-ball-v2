@@ -1,0 +1,11 @@
+# Copyright (c) 2026
+# SPDX-License-Identifier: MIT
+
+description: RGB effects action
+
+compatible: "zmk,behavior-rgb-effects"
+
+include: one_param.yaml
+
+binding-cells:
+  - param1

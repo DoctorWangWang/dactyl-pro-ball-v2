@@ -1,0 +1,4 @@
+name: deep-idle-dya
+build:
+  cmake: .
+  kconfig: Kconfig

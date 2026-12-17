@@ -1,0 +1,17 @@
+/*
+ * Copyright (c) 2026
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/ {
+    behaviors {
+        /* Wipes the settings partition on both halves and reboots, so the
+         * keyboard comes back up with no BLE bonds and no split peer info. */
+        factory_reset: factory_reset {
+            compatible = "zmk,behavior-factory-reset";
+            #binding-cells = <0>;
+            display-name = "Factory Reset";
+        };
+    };
+};

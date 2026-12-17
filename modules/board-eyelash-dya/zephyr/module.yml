@@ -1,0 +1,4 @@
+name: board-eyelash-dya
+build:
+  settings:
+    board_root: .

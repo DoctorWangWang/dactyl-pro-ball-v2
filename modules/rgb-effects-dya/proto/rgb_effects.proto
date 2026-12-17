@@ -1,0 +1,42 @@
+syntax = "proto3";
+
+package rgb_effects;
+
+// Current RGB effect state.
+message State {
+    bool on = 1;
+    uint32 effect = 2;       // 0 .. effect_count-1
+    uint32 brightness = 3;   // 0 .. 100
+    uint32 speed = 4;        // 1 .. 10
+    uint32 hue = 5;          // 0 .. 359
+    uint32 sat = 6;          // 0 .. 100
+    uint32 effect_count = 7; // informational: number of effects
+}
+
+message GetStateRequest {}
+
+message SetStateRequest {
+    State state = 1; // full-state write; all fields applied
+}
+
+message GetStateResponse {
+    State state = 1;
+}
+
+message SetStateResponse {
+    State state = 1; // echo of the applied state
+}
+
+message Request {
+    oneof request_type {
+        GetStateRequest get_state = 1;
+        SetStateRequest set_state = 2;
+    }
+}
+
+message Response {
+    oneof response_type {
+        GetStateResponse get_state = 1;
+        SetStateResponse set_state = 2;
+    }
+}

@@ -1,0 +1,6 @@
+if SHIELD_CHARYBDIS_DONGLE24G
+
+config ZMK_KEYBOARD_NAME
+    default "Charybdis 2.4G RX"
+
+endif

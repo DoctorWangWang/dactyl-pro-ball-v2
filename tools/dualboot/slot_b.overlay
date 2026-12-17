@@ -1,0 +1,35 @@
+/*
+ * 双镜像 slot B（2.4G ESB / split peripheral）的分区覆盖。
+ * 与 layout.h 保持一致：
+ *   selector   0x1000 - 0x2000   4 KB（含 0x1f00 描述表）
+ *   模式日志   0x2000 - 0x3000   4 KB
+ *   slot A     0x3000 - 0x6e000  428 KB
+ *   slot B     0x6e000 - 0x8e000 128 KB  ← 本文件 code
+ *   nvs B      0x8e000 - 0x96000 32 KB（闲置：A/B 槽共享 nvs A 后不再使用）
+ *   nvs A      0x96000 - 0x9e000 32 KB  ← 本文件 storage（与 slot A 共享）
+ *   bootloader 0xf4000 - ...
+ */
+
+#include "layout.h"
+
+/delete-node/ &code_partition;
+/delete-node/ &storage_partition;
+
+&flash0 {
+    partitions {
+        charybdis_dual_mode: partition@2000 {
+            label = "charybdis-dual-mode";
+            reg = <CHARYBDIS_MODE_JOURNAL CHARYBDIS_PAGE_SIZE>;
+        };
+
+        code_partition: partition@6e000 {
+            label = "code_partition";
+            reg = <CHARYBDIS_SLOT_B_START (CHARYBDIS_SLOT_B_LIMIT - CHARYBDIS_SLOT_B_START)>;
+        };
+
+        storage_partition: partition@96000 {
+            label = "storage_partition";
+            reg = <CHARYBDIS_SLOT_A_NVS 0x8000>;
+        };
+    };
+};

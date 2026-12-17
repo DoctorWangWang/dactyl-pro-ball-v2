@@ -1,0 +1,22 @@
+config SHIELD_CHARYBDIS_NANO_LEFT
+    def_bool $(shields_list_contains,charybdis_nano_left)
+
+config SHIELD_CHARYBDIS_NANO_RIGHT
+    def_bool $(shields_list_contains,charybdis_nano_right)
+
+# 右手 peripheral（dongle 方案）：同一套板级定义，但不设 central 角色
+config SHIELD_CHARYBDIS_NANO_RIGHT_P
+    def_bool $(shields_list_contains,charybdis_nano_right_p)
+
+# 2.4G（ESB）接收器：无本地矩阵的 split central
+config SHIELD_CHARYBDIS_NANO_DONGLE
+    def_bool $(shields_list_contains,charybdis_nano_dongle)
+
+config SHIELD_CHARYBDIS_NANO_RIGHT_ESB
+    def_bool $(shields_list_contains,charybdis_nano_right_esb)
+
+config SHIELD_CHARYBDIS_NANO_LEFT_ESB
+    def_bool $(shields_list_contains,charybdis_nano_left_esb)
+
+config SHIELD_CHARYBDIS_NANO_RIGHT_24G
+    def_bool $(shields_list_contains,charybdis_nano_right_24g)

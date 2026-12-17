@@ -1,0 +1,38 @@
+/*
+ * 左手 2.4G（ESB）peripheral：复用 BLE 版左手的板级定义，只加 ESB 节点。
+ */
+
+#include "charybdis_nano_left.overlay"
+
+/ {
+    esb_split {
+        compatible = "zmk,esb-split";
+        base-addr-0 = <0xE7 0xE7 0xE7 0xE7>;
+        base-addr-1 = <0xC2 0xC2 0xC2 0xC2>;
+        addr-prefix = <0xE7 0xC2 0xC3 0xC4 0xC5 0xC6 0xC7 0xC8>;
+    };
+
+    esb: esb-link {
+        compatible = "zmk,split-esb";
+        hop-channels = /bits/ 8 <76>;
+        /* 空闲（含 SLEEP）心跳 500ms：128ms 对续航有点浪费，再长又会逼近
+         * 接收器 3 秒的掉线判定。射频仍常开，所以在线状态、电量、首键都不丢。 */
+        /* 100ms：下行状态（灯效/VCC）只能搭在本机上行包的 ACK 上，
+         * 500ms 让切换有时快有时慢；100ms 把最坏延迟压到一帧内。 */
+        idle-keepalive-ms = <100>;
+        peripherals {
+            left: peripheral_left {
+                pipe = <0>;
+                weight = <1>;
+            };
+            right: peripheral_right {
+                pipe = <1>;
+                weight = <1>;
+            };
+        };
+    };
+
+    chosen {
+        zmk,esb-self = &left;
+    };
+};

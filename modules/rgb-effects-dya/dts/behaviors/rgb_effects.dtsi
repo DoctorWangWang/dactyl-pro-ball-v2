@@ -1,0 +1,15 @@
+/*
+ * Copyright (c) 2026
+ *
+ * SPDX-License-Identifier: MIT
+ */
+
+/ {
+    behaviors {
+        rgb_fx: rgb_fx {
+            compatible = "zmk,behavior-rgb-effects";
+            #binding-cells = <1>;
+            display-name = "RGB Effects";
+        };
+    };
+};

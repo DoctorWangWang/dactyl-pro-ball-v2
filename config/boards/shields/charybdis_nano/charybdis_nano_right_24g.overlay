@@ -1,0 +1,37 @@
+/*
+ * 右手 —— 2.4G 模式的 split central。
+ *
+ * 与 BLE 直连版的区别只在传输层：
+ *   - 左手通过 ESB 上报（peripherals.left，pipe 0）
+ *   - dongle 通过 pipe 1 轮询本机，本机在 ACK 里回当前 HID 状态
+ * 键位、轨迹球、灯带与直连版完全一致，所以直接 include 直连版 overlay。
+ */
+
+#include "charybdis_nano_right.overlay"
+
+/ {
+    esb_split {
+        compatible = "zmk,esb-split";
+        base-addr-0 = <0xE7 0xE7 0xE7 0xE7>;
+        base-addr-1 = <0xC2 0xC2 0xC2 0xC2>;
+        addr-prefix = <0xE7 0xC2 0xC3 0xC4 0xC5 0xC6 0xC7 0xC8>;
+    };
+
+    esb: esb-link {
+        compatible = "zmk,split-esb";
+        /* 固定信道 76（2476 MHz），左手与 dongle 必须一致 */
+        hop-channels = /bits/ 8 <76>;
+        peripherals {
+            left: peripheral_left {
+                pipe = <0>;
+                weight = <1>;
+            };
+            /* 本机没有右半；pipe 1 专门留给 dongle 的 2.4G 轮询应答，
+             * 地址与 dongle 的 base_address_0 + prefix 0xC2 对应。 */
+            right: peripheral_right {
+                pipe = <1>;
+                weight = <1>;
+            };
+        };
+    };
+};

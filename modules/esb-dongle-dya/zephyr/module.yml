@@ -1,0 +1,6 @@
+name: esb-dongle-dya
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    dts_root: .

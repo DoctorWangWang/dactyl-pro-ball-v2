@@ -1,0 +1,145 @@
+/*
+ * 2.4G (ESB) split central — charybdis_nano dongle
+ * 无本地矩阵：键位由左右手经 ESB 上报；轨迹球经 input-split 过来由本机发 HID。
+ */
+
+#include "charybdis_nano.dtsi"
+/* 运行时宏（DYA「宏与组合键」）：behavior 节点只有 central 需要，
+ * 从机不执行 keymap binding，所以只放在右手/接收器的 overlay 里。 */
+#include <behaviors/runtime_macro.dtsi>
+
+/ {
+    /* 接收器上并没有轨迹球硬件，但 DYA 渲染需要这个物理标识，
+     * 坐标/尺寸与右手 overlay 保持一致，否则两边看到的圆位置不同。 */
+    trackball_layout: trackball_layout {
+        compatible = "cormoran,physical-layout-trackball";
+        display-name = "Trackball";
+        size = <170>;
+        x = <970>;
+        y = <580>;
+
+        linked-device-identifiers = "mouse", "scroll";
+        linked-subsystems = "cormoran_rip", "cormoran_rip";
+    };
+
+    lfclk: lfclk {
+        compatible = "fixed-clock";
+        clock-frequency = <32768>;
+        #clock-cells = <0>;
+        status = "okay";
+    };
+
+    esb_split {
+        compatible = "zmk,esb-split";
+        base-addr-0 = <0xE7 0xE7 0xE7 0xE7>;
+        base-addr-1 = <0xC2 0xC2 0xC2 0xC2>;
+        addr-prefix = <0xE7 0xC2 0xC3 0xC4 0xC5 0xC6 0xC7 0xC8>;
+    };
+
+    esb: esb-link {
+        compatible = "zmk,split-esb";
+        /* 固定信道 76（2476 MHz）。中央与左右手三处必须一致。 */
+        hop-channels = /bits/ 8 <76>;
+        peripherals {
+            left: peripheral_left {
+                pipe = <0>;
+                weight = <1>;
+            };
+            right: peripheral_right {
+                pipe = <1>;
+                weight = <1>;
+            };
+        };
+    };
+
+    /* 右半轨迹球的代理：reg 必须与从机 zmk,input-split 的 reg 一致（0） */
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        trackball_split: trackball_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+        };
+    };
+
+    trackball_split_listener: trackball_split_listener {
+        compatible = "zmk,input-listener";
+        device = <&trackball_split>;
+        input-processors = <&mouse_runtime_input_processor &scroll_runtime_input_processor>;
+
+        /* 与右手 central 保持一致：滚轮只在 Layer 2 生效，否则自动鼠标层
+         * （Layer 1）会被减半并转成滚轮。 */
+        scroll_slow {
+            layers = <2>;
+            input-processors = <&zip_xy_scaler 1 2 &scroll_runtime_input_processor>;
+        };
+
+        snipe {
+            layers = <3>;
+            input-processors = <&zip_xy_scaler 1 2 &mouse_runtime_input_processor>;
+        };
+    };
+};
+
+/* dongle 无本地矩阵：给 kscan0 一组不用的引脚（避开 prospector 屏占用的
+ * P0.22/P0.9/P1.10 与背光 P0.15） */
+&kscan0 {
+    row-gpios = <&gpio0 3 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+    col-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+};
+
+/* 基座 dtsi 把 spi3 用给了 WS2812（P0.29）；本机无灯带，且 kblade 的屏也用
+ * SPI3，必须关掉。 */
+&spi3 {
+    status = "disabled";
+};
+
+/* 灯带节点保持存在（chosen 里引用了 &rgb_led），但置为 disabled，
+ * 避免 ws2812_spi 在已关闭的 spi3 上实例化设备 */
+&rgb_led {
+    status = "disabled";
+};
+
+/* kblade 板级 cdc_acm_serial.dtsi 默认会创建一个 board_cdc_acm_uart（给控制台
+ * 用），而本机 CONFIG_CONSOLE=n，且 ZMK Studio RPC 走的是
+ * studio-rpc-usb-uart snippet 的 snippet_studio_rpc_usb_uart。两个 CDC ACM
+ * 节点会同时在电脑/DYA 里枚举出两个同名 COM 口；把没用的板级那个关掉，只保留
+ * Studio 串口。 */
+&board_cdc_acm_uart {
+    status = "disabled";
+};
+
+/delete-node/ &ext_power_dev;
+
+// 必须在 RC() transform 之后 include：runtime-input-processor.dtsi 会引入
+// dt-bindings/zmk/keys.h，重新定义 RC() 会冲突。
+#include <input/processors.dtsi>
+#include <input/processors/runtime-input-processor.dtsi>
+
+/* 轨迹球运行时处理器（DYA Studio 的 Trackball 页） */
+/* 与 charybdis_nano_right.overlay 逐项对齐：2.4G 下轨迹球事件由本机处理，
+ * 这里不同步就会和蓝牙模式手感不一致（层号错、速度被减半、滚轮错层）。 */
+&mouse_runtime_input_processor {
+    active-layers = <(BIT(0) | BIT(1) | BIT(3) | BIT(4) | BIT(5))>;
+    scale-multiplier = <1>;
+    scale-divisor = <1>;
+    rotation-degrees = <0>;
+    temp-layer = <1>;
+    temp-layer-activation-delay-ms = <200>;
+    temp-layer-deactivation-delay-ms = <400>;
+};
+
+&scroll_runtime_input_processor {
+    active-layers = <BIT(2)>;
+    x-codes = <INPUT_REL_X>;
+    y-codes = <INPUT_REL_Y>;
+    xy-to-scroll-enabled;
+    axis-snap-threshold = <100>;
+};
+
+/* 代码分区扩容：板级定义是 0x1000 + 0xE3000（到 0xE4000），
+ * 而 storage 从 0xEC000 开始，中间 32 KB 一直没用。多主题固件需要这块空间，
+ * 这里把 code_partition 延伸到 storage 之前（bootloader 在 0xF4000，不受影响）。 */
+&code_partition {
+    reg = <0x1000 0xEB000>;
+};

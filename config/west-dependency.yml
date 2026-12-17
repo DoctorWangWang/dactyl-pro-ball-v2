@@ -1,0 +1,95 @@
+manifest:
+  version: 1.2
+  defaults:
+    remote: cormoran
+    revision: main
+  remotes:
+    - name: cormoran
+      url-base: https://github.com/cormoran
+    - name: ykiewang
+      url-base: https://github.com/ykiewang
+  projects:
+    - name: zmk-west-commands
+      import: true
+    # ZMK main + DYA branch (Zephyr 4.1 base)
+    - name: zmk
+      import:
+        file: app/west.yml
+      clone-depth: 1
+      revision: main+dya
+    - name: zephyr
+      revision: v4.1.0+zmk-fixes+nrf-half-duplex-uart
+      clone-depth: 1
+      import:
+        name-blocklist:
+          - ci-tools
+          - acpica
+          - tflite-micro
+          - trusted-firmware-a
+          - hal_altera
+          - hal_ambiq
+          - hal_atmel
+          - hal_cypress
+          - hal_espressif
+          - hal_ethos_u
+          - hal_gigadevice
+          - hal_infineon
+          - hal_intel
+          - hal_microchip
+          - hal_nuvoton
+          - hal_nxp
+          - hal_openisa
+          - hal_quicklogic
+          - hal_renesas
+          - hal_rpi_pico
+          - hal_silabs
+          - hal_st
+          - hal_stm32
+          - hal_telink
+          - hal_ti
+          - hal_wurthelektronik
+          - hal_xtensa
+          - libmetal
+          - open-amp
+          - loramac-node
+          - mcuboot
+          - mcumgr
+          - net-tools
+          - openthread
+          - edtt
+          - psa-arch-tests
+          - sof
+          - tf-m-tests
+          - trusted-firmware-m
+    # PMW3610 trackball driver (DYA Studio RPC + runtime settings)
+    - name: zmk-driver-pmw3610-with-custom-studio-rpc
+    # DYA Studio modules
+    - name: zmk-module-runtime-input-processor
+    - name: zmk-module-ble-management
+    - name: zmk-module-settings-rpc
+    - name: zmk-module-battery-history
+    - name: zmk-feature-custom-settings
+    - name: zmk-feature-os-detection
+    - name: zmk-feature-default-layer
+      revision: codex/custom-rpc-rewrite
+      import: true
+    - name: zmk-feature-module-physical-layout
+    - name: zmk-feature-device-info
+    - name: zmk-feature-watchdog
+    - name: zmk-feature-runtime-macro
+      import: true
+    - name: zmk-feature-runtime-combo
+      import: true
+    # 参照 S7venYoung/zmk-elashvelvet 补齐的 DYA 功能模块
+    - name: zmk-feature-fast-keymap
+    - name: zmk-feature-input-stream
+    - name: zmk-feature-runtime-tapdance
+    - name: zmk-feature-kscan-diagnostics
+    # KeyBeacon: layer / modifier / battery status over a BLE GATT service.
+    # Only linked on the central (right) half; the desktop app connects over BLE.
+    - name: zmk-keybeacon
+      remote: ykiewang
+      revision: main
+      clone-depth: 1
+  self:
+    path: config

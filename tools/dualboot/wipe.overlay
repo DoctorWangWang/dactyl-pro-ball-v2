@@ -1,0 +1,34 @@
+/*
+ * 双镜像专用复位：把 storage 分区设成覆盖两块 NVS 的连续区间。
+ *
+ *   nvs B  0x8e000 - 0x96000  (slot B / 2.4G 镜像使用)
+ *   nvs A  0x96000 - 0x9e000  (slot A / 蓝牙镜像使用)
+ *
+ * ZMK 的 zmk_settings_erase() 会擦掉整个 storage 分区，所以这里一次
+ * 0x8e000..0x9e000 共 64KB，两个镜像的配对信息都会被清空。
+ *
+ * 普通单镜像复位固件（storage 在 0xd4000）擦不到这两个区域，
+ * 对双镜像等于没有复位，所以必须用这份 overlay 单独编一个。
+ *
+ * code 区压到 slot B 起点之前，避免与 storage 重叠；刷完后双镜像
+ * 结构会被覆盖，必须重新刷 dual 包。
+ */
+
+#include "layout.h"
+
+/delete-node/ &code_partition;
+/delete-node/ &storage_partition;
+
+&flash0 {
+    partitions {
+        code_partition: partition@1000 {
+            label = "code_partition";
+            reg = <0x1000 (CHARYBDIS_SLOT_B_START - 0x1000)>;
+        };
+
+        storage_partition: partition@8e000 {
+            label = "storage_partition";
+            reg = <CHARYBDIS_SLOT_B_NVS 0x10000>;
+        };
+    };
+};

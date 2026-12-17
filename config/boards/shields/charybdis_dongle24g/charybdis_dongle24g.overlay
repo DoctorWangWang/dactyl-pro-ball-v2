@@ -1,0 +1,31 @@
+/*
+ * 2.4G dongle (接收器) —— 非 split 的 USB HID 桥。
+ *
+ * 本机不做 keymap 事件处理：ESB 模块轮询键盘，把 HID 状态直接送 USB HID。
+ * 仍然 include 基座 dtsi，原因有两个：
+ *   1. physical-layout 引用 &kscan0，删掉会让引用悬空；
+ *   2. ZMK_KEYMAP_LEN 取自布局的键位数（64）。没有布局时会被算成 1，
+ *      键位表被裁成 1 个位置 —— 这是之前踩过的坑。
+ */
+
+#include "../charybdis_nano/charybdis_nano.dtsi"
+
+/* 基座 dtsi 的矩阵用 &pro_micro（nice_nano 的引脚标签），kblade 板没有这个
+ * 标签。接收器没有本地按键，直接覆盖成一对空引脚：既解掉 pro_micro 引用，
+ * 又不会真的去扫键盘矩阵。键位长度仍取自 physical-layout（64），不受影响。 */
+&kscan0 {
+    row-gpios = <&gpio0 3 (GPIO_ACTIVE_HIGH | GPIO_PULL_DOWN)>;
+    col-gpios = <&gpio0 4 GPIO_ACTIVE_HIGH>;
+};
+
+/* 基座 dtsi 把 spi3 分给了 WS2812（P0.29）。接收器没有灯带；kblade 的屏也用
+ * SPI3，交给屏的 shield 去接管，这里先关掉，避免 ws2812 在无灯带时初始化。 */
+&spi3 {
+    status = "disabled";
+};
+
+&rgb_led {
+    status = "disabled";
+};
+
+/delete-node/ &ext_power_dev;

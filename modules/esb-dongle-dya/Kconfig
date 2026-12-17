@@ -1,0 +1,48 @@
+config ZMK_ESB_DONGLE
+    bool "2.4G dongle: ESB poll to USB HID bridge"
+    depends on ESB
+    help
+      Turns this device into the receiving end of the 2.4G link. It polls the
+      keyboard over ESB and replays the HID state carried in each ACK payload
+      as USB HID. The keyboard stays the split central, so it keeps its keymap,
+      Studio and pointing processors.
+
+config ZMK_ESB_DONGLE_POLL_INTERVAL_MS
+    int "Poll interval in milliseconds"
+    default 2
+    range 1 100
+    depends on ZMK_ESB_DONGLE
+    help
+      How often the dongle asks the keyboard for its HID state. 2 ms keeps
+      trackball motion smooth; every poll also costs radio time shared with the
+      keyboard half.
+
+config ZMK_ESB_STATUS_BRIDGE
+    bool "2.4G dongle: feed ESB peer state (battery/RSSI) to the display"
+    default n
+    depends on ZMK_SPLIT_ESB && ZMK_SPLIT_ROLE_CENTRAL
+    help
+      Forwards ESB peer battery levels, per-side connection state and the last
+      received packet RSSI to the prospector display API (ble_battery_update /
+      ble_signal_update). Without it an ESB-only central shows "--" for both
+      batteries and "--dBm" for signal, because those paths are BLE-split only.
+
+config ZMK_ESB_SCREEN_IDLE
+    bool "2.4G dongle: turn the display off after inactivity"
+    default y if DISPLAY
+    depends on DISPLAY
+    help
+      Blanks the panel (ST7789 DISPOFF) when neither keyboard half nor the
+      trackball has produced input for ZMK_ESB_SCREEN_IDLE_MS, and lights it
+      again on the next input. Own timer instead of ZMK's
+      ZMK_DISPLAY_BLANK_ON_IDLE, so it does not depend on the runtime idle
+      timeout stored in NVS (which DYA can set to "never").
+
+config ZMK_ESB_SCREEN_IDLE_MS
+    int "Dongle screen inactivity timeout (ms, 0 = never)"
+    range 0 3600000
+    default 300000
+    depends on ZMK_ESB_SCREEN_IDLE
+    help
+      Idle time before the dongle screen is blanked. 300000 (5 min) is the
+      default; 0 disables blanking entirely.

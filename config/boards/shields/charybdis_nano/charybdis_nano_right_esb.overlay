@@ -1,0 +1,66 @@
+/*
+ * 右手 2.4G（ESB）peripheral。
+ * 复用 BLE 版右手的板级/轨迹球定义，去掉本地 input-listener（改由 dongle 处理），
+ * 把轨迹球以 input-split(reg=0) 暴露给中央。
+ */
+
+#include "charybdis_nano_right.overlay"
+#include <dt-bindings/input/input-event-codes.h>
+
+/delete-node/ &trackball_listener;
+
+/ {
+    esb_split {
+        compatible = "zmk,esb-split";
+        base-addr-0 = <0xE7 0xE7 0xE7 0xE7>;
+        base-addr-1 = <0xC2 0xC2 0xC2 0xC2>;
+        addr-prefix = <0xE7 0xC2 0xC3 0xC4 0xC5 0xC6 0xC7 0xC8>;
+    };
+
+    esb: esb-link {
+        compatible = "zmk,split-esb";
+        /* 固定信道 76（2476 MHz）：中央与左右手必须一致 */
+        hop-channels = /bits/ 8 <76>;
+        /* 空闲（含 SLEEP）心跳 500ms：128ms 对续航有点浪费，再长又会逼近
+         * 接收器 3 秒的掉线判定。射频仍常开，所以在线状态、电量、首键都不丢。 */
+        /* 100ms：下行状态（灯效/VCC）只能搭在本机上行包的 ACK 上，
+         * 500ms 让切换有时快有时慢；100ms 把最坏延迟压到一帧内。 */
+        idle-keepalive-ms = <100>;
+        /* 轨迹球位移免 ACK：高频自纠正数据，避免重传占满 TX FIFO */
+        lossy-codes = <INPUT_EV_REL INPUT_REL_X>, <INPUT_EV_REL INPUT_REL_Y>,
+                      <INPUT_EV_REL INPUT_REL_WHEEL>;
+        peripherals {
+            left: peripheral_left {
+                pipe = <0>;
+                weight = <1>;
+            };
+            right: peripheral_right {
+                pipe = <1>;
+                weight = <1>;
+            };
+        };
+    };
+
+    split_inputs {
+        #address-cells = <1>;
+        #size-cells = <0>;
+        trackball_split: trackball_split@0 {
+            compatible = "zmk,input-split";
+            reg = <0>;
+            device = <&trackball>;
+        };
+    };
+
+    chosen {
+        zmk,esb-self = &right;
+    };
+};
+
+/* 仅用于让 2.4G 镜像在插 USB 时能被电脑枚举到一个串口，
+ * 便于判断"芯片活着、只是模式不对"，不承担任何 HID 输出。
+ * 必须挂在 UDC 控制器下，USBD 框架靠这个父子关系找控制器。 */
+&zephyr_udc0 {
+    cdc_acm_uart0: cdc_acm_uart0 {
+        compatible = "zephyr,cdc-acm-uart";
+    };
+};

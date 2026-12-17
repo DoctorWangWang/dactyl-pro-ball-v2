@@ -1,0 +1,36 @@
+config ZMK_DEEP_IDLE_DYA
+    bool "Keep the MCU running in the sleep state instead of powering off"
+    default y
+    depends on ZMK_SLEEP
+    depends on ZMK_RGB_EFFECTS_DYA
+    help
+      ZMK's stock sleep action is "suspend all devices, then sys_poweroff()".
+      Waking from System OFF resets the chip, so a key tapped while the boot
+      banner is still running never reaches the host - the classic
+      "first key after wake is swallowed".
+
+      This override keeps the MCU alive: the sleep state still disables the
+      split radio (ESB) and switches the RGB strip off, but nothing is
+      suspended and no reset happens, so the waking keypress is reported
+      normally with no boot delay. Idle current is higher than a true power-off,
+      which is the price for not losing that key.
+
+      Disable to restore ZMK's power-off behaviour.
+
+config ZMK_DEEP_IDLE_LED_MODE
+    int "LED always-on mode"
+    default 0
+    range 0 2
+    depends on ZMK_DEEP_IDLE_DYA
+    help
+      0 = normal: after 30 s idle the strip goes dark and its VCC is cut,
+          after 3 min the keyboard enters the sleep state.
+      1 = stay lit while this half is powered over USB (charging cable in).
+          Battery operation still follows mode 0, so runtime is unaffected.
+      2 = always lit, including on battery. Costs roughly 20-30 mA because
+          the WS2812 chain keeps drawing current even for dark pixels -
+          only for demo/shelf units.
+
+      The value is a runtime custom setting ("charybdis_power/led_mode" in
+      DYA) whose default comes from this Kconfig option, so a production
+      build can ship with a fixed mode without exposing the setting.

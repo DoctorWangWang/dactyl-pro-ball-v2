@@ -1,0 +1,18 @@
+#
+# Copyright (c) 2026
+#
+# SPDX-License-Identifier: MIT
+#
+description: |
+  GPIO-controlled power switch for the WS2812 LED strip VCC rail.
+  Active-high: the strip is powered when the GPIO is driven high.
+
+compatible: "zmk,rgb-vcc"
+
+include: base.yaml
+
+properties:
+  gpios:
+    type: phandle-array
+    required: true
+    description: GPIO that enables the LED strip VCC supply (active high).

@@ -1,0 +1,242 @@
+# zmk-feature-split-esb
+
+Enhanced ShockBurst (2.4 GHz) split transport for ZMK. Two peripherals, one central.
+Packet-native: split messages map to ESB packets (a report's input events
+coalesce into one, each packed to a compact on-air form), carried over a
+lock-free SPSC RX path.
+ESB hardware ACK + retransmit + CRC handle reliability.
+
+## Install
+
+Add it to your `config/west.yml`. `import: true` pulls the deps a vanilla ZMK
+workspace lacks (`zmk` and Zephyr come from your own manifest):
+```yaml
+  remotes:
+    - name: damex
+      url-base: https://github.com/damex
+  projects:
+    - name: zmk-feature-split-esb
+      remote: damex
+      revision: v0.3.6
+      import: true
+```
+Then update and apply the Kconfig fixes `sdk-nrf` needs on ZMK's Zephyr:
+```
+west update
+west patch -sm zmk-feature-split-esb apply
+```
+For a local checkout, build with `-DZMK_EXTRA_MODULES=<path>/zmk-feature-split-esb`
+instead. Your workspace must then already provide `sdk-nrf` + `nrfxlib` with the
+patches applied.
+
+## Configure
+
+Board/shield conf, select ESB and drop the other transports:
+```conf
+CONFIG_ZMK_SPLIT=y
+CONFIG_ZMK_SPLIT_BLE=n
+CONFIG_ZMK_SPLIT_WIRED=n
+CONFIG_ZMK_SPLIT_ESB=y
+CONFIG_ESB_MAX_PAYLOAD_LENGTH=48
+```
+Central also sets `CONFIG_ZMK_SPLIT_ROLE_CENTRAL=y`. Peripheral leaves it unset.
+
+Set `CONFIG_ESB_MAX_PAYLOAD_LENGTH` to at least `ZMK_SPLIT_ESB_MAX_PAYLOAD` (48).
+Module defaults it, but sdk-nrf default (32) can win on Kconfig parse order, so set
+it explicitly on every device. Build assert catches value too small for largest
+split message.
+
+DT side: shared dtsi every device includes, plus role-specific lines. Everything
+reports to the dongle (central). Radio identity and PHY/retry settings are
+hard-coded in `src/esb_link.c`; edit them there and keep them identical on the
+central and every peripheral. BASE0 is `E7 E7 E7 E7` for pipe 0; BASE1 is
+`C2 C2 C2 C2` for pipes 1-7. Prefixes are hard-coded by pipe: pipe 0 uses
+`E7`, pipe 1 uses `C2`. The other defaults are address length 5, TX power
+0 dBm, 3 retransmissions at 600 us, fast ramp-up off, CRC-16, and 2 Mbps.
+These repeated-byte addresses may sync poorly. Two examples, by peripheral
+count and what each sources.
+
+### Two peripherals: a split keyboard
+
+Both halves are peripherals, report to the dongle, never to each other. Key positions
+ride the transport directly, no input-split. Left pipe 0, right pipe 1.
+
+Shared (`esb_shared.dtsi`):
+```dts
+/ {
+    esb_link {
+        compatible = "zmk,split-esb";
+        peripherals {
+            left: peripheral_left {
+                pipe = <0>;
+                weight = <1>;
+            };
+            right: peripheral_right {
+                pipe = <1>;
+                weight = <1>;
+            };
+        };
+    };
+};
+```
+Dongle (central): holds keymap and matrix transform spanning both halves, standard
+ZMK split. Key positions deliver natively, no per-key listener.
+```dts
+#include "esb_shared.dtsi"
+```
+Left half (peripheral): claim pipe 0, own kscan.
+```dts
+#include "esb_shared.dtsi"
+/ { chosen { zmk,esb-self = &left; }; };
+```
+Right half (peripheral): claim pipe 1.
+```dts
+#include "esb_shared.dtsi"
+/ { chosen { zmk,esb-self = &right; }; };
+```
+Keys deliver, but peripheral-count limit below applies: no global-behavior broadcast,
+no HID-indicator forwarding.
+
+| DT property | Value |
+|---|---|
+| `peripherals` | one child node per peripheral: `pipe`, `weight`, `reply-queue-depth` (central reverse-channel backlog for this pipe, default 8) |
+| `hop-channels` | channel bytestring, each 0-100 (2400 + N MHz). 1 = fixed, 2+ = hopping set |
+| `hop-anchors` | unmaskable rendezvous set, a subset of hop-channels (default 76, 79, 82). Pick channels clear of local WiFi |
+| `hop-threshold` | graded loss before acting: central hop-vote sum, peripheral sweep streak; fully-lost window scores 4 (default 6) |
+| `hop-window-ms` | peripheral keepalive period while data flows (default 32) |
+| `rssi-floor-dbm` | central counts a served peripheral's motion weaker than this (dBm) as a degraded window (default -85) |
+| `idle-keepalive-ms` | peripheral idle keepalive period, also central hop-decision window (default 128) |
+| `peripheral-timeout-ms` | silence before the central releases a peripheral's held state (default 3000) |
+| `lossy-codes` | optional list of `<INPUT_EV_* code>` pairs sent without ACK |
+
+Lossy-codes lists the input axes peripherals fire-and-forget. Reserve for
+high-rate, self-correcting axes (pointer motion). Non-input split events
+(key-position, sensor, battery) are always ACK'd. Every input event is ACK'd
+unless its (type, code) is listed here. Omitted = fully lossless link. Example
+for a mouse:
+```dts
+#include <zephyr/dt-bindings/input/input-event-codes.h>
+&esb_link {
+    lossy-codes
+        = <INPUT_EV_REL INPUT_REL_X>
+        , <INPUT_EV_REL INPUT_REL_Y>;
+};
+```
+
+Tunables (Kconfig, defaults shown):
+
+| Option | Default | Notes |
+|---|---|---|
+| `ZMK_SPLIT_ESB_MAX_PAYLOAD` | 48 | max on-air bytes (>= largest split msg) |
+| `ZMK_SPLIT_ESB_RX_QUEUE_SIZE` | 16 | RX SPSC ring depth (power of 2) |
+| `ZMK_SPLIT_ESB_RX_THREAD_STACK_SIZE` | 1536 | RX dispatch thread stack (decode + input forward; behavior-bound events run on the system workqueue) |
+| `ZMK_SPLIT_ESB_RX_THREAD_PRIORITY` | 2 | RX dispatch thread priority |
+| `ZMK_SPLIT_ESB_EVENT_QUEUE_SIZE` | 16 | central queue for key/sensor/battery events bound for the system workqueue |
+| `ZMK_SPLIT_ESB_COMMAND_QUEUE_SIZE` | 8 | peripheral queue for inbound central commands |
+| `ZMK_SPLIT_ESB_PRIORITY` | 50 | transport registration priority |
+
+## Lost-event reconcile
+
+Split events are deltas, the keepalive is the state: each peripheral keepalive
+carries a snapshot of its live state (activity, pressed-position bitmap, battery
+level). Events are ACK'd, but the radio gives up after 3 retransmission attempts,
+so a delta can still die in a bad-RF moment. The central reconciles its view
+against every snapshot and replays what was lost.
+
+A stuck key heals within one keepalive period (`hop-window-ms` while typing,
+`idle-keepalive-ms` at idle). The live stream is healed too: an orphan release
+(lost press) drops before ZMK sees it, a repeated press synthesizes its lost
+release first. A changed battery level reconciles the same way. Keepalives run on
+single-channel links too. Positions 64 and above are not covered.
+
+A peripheral silent past `peripheral-timeout-ms` (sleep, dead battery, out of
+range) gets its held keys and input-split buttons released, the connectionless
+equivalent of a disconnect. If it returns with a key still physically held, its
+first keepalive re-presses it.
+
+## Channel hopping
+
+List two or more channels in `hop-channels` and the link hops between them, stepping
+off a channel that degrades. The central drives the hop: it counts a served
+peripheral's window bad when motion goes missing or arrives weaker than
+`rssi-floor-dbm`, and a weighted vote across peripherals (`hop-threshold`) moves the
+whole link to the next channel. A peripheral that loses the central sweeps the list
+to re-find it, sweeping faster the more its acked transmits retried. One channel is a
+fixed link, no hopping. Every peripheral must carry the central's list, so flash them
+as a set.
+
+A few channels (the anchors) are held unmaskable, the rendezvous set both ends meet on
+when the link is lost. `hop-anchors` picks them, default 76, 79, 82. The engine can never
+mask an anchor, so pick channels clear of local WiFi, otherwise the link rendezvouses on
+contended spectrum. The rest of the pool carries data, AFH drops the channels that
+perform badly.
+
+## Load order
+
+Each step overrides the previous:
+
+1. **Boot defaults:** the DT props program the radio at startup.
+2. **Saved values:** any persisted in NVS apply on top (needs `CONFIG_SETTINGS`).
+3. **Live changes:** pushed at runtime via `settings_runtime_set`, no reflash.
+
+Runtime-overridable keys: `esb/tx_power`, `esb/retransmit_count`, `esb/retransmit_delay`.
+
+## Status API
+
+Read-only link state for display widgets and diagnostics, declared in
+`include/zmk_split_esb.h`:
+
+```c
+#include <zmk_split_esb.h>
+
+struct zmk_split_esb_status status;
+zmk_split_esb_get_status(&status);
+```
+
+| Field | Meaning |
+|---|---|
+| `channel` | current RF channel |
+| `epoch` | hop generation |
+| `searching` | link degraded, hunting for the peer |
+| `rssi_dbm` | received signal: central reports worst sampled peripheral link, peripheral its central link |
+
+`rssi_dbm` reads 0 until the first packet arrives.
+
+Per-link signal on a multi-peripheral central: `zmk_split_esb_pipe_count()` plus
+`zmk_split_esb_pipe_rssi_dbm(pipe)`, indexed by ESB pipe. A peripheral has only
+index 0.
+
+## Limitations
+
+Peripheral battery levels raise `zmk_peripheral_battery_state_changed` on the
+central, since ZMK's own handler sits behind `ZMK_SPLIT_BLE`, dead on an ESB-only
+build. Central `.conf` needs `CONFIG_ZMK_BATTERY_REPORTING=y` for the event to
+exist. Display widgets and indicators consume it as usual.
+
+`ZMK_SPLIT_CENTRAL_PERIPHERAL_COUNT` is 0 on an ESB-only central (ZMK derives it
+from BLE/wired counts). Events still deliver, but:
+
+- Commands to the peripheral need `BEHAVIOR_LOCALITY_EVENT_SOURCE`, source = its id.
+- No `BEHAVIOR_LOCALITY_GLOBAL` broadcast or HID-indicator forwarding (both index that count).
+
+## License
+
+This module is MIT.
+
+Workspace dependencies pulled by `west.yml`. Each keeps its own license:
+
+| Dependency | License |
+|---|---|
+| ZMK | MIT |
+| Zephyr | Apache-2.0 |
+| sdk-nrf | LicenseRef-Nordic-5-Clause |
+| nrfxlib | LicenseRef-Nordic-5-Clause (parts this module's builds touch: MPSL, softdevice_controller) |
+
+The `LicenseRef-Nordic-5-Clause` parts restrict use to Nordic hardware.
+
+For an ESB-only build the link symbols come from sdk-nrf.
+nrfxlib is still cloned into your workspace and gets linked if you also enable BLE.
+
+Patches under `zephyr/patches/nrf/` modify sdk-nrf files (Nordic-licensed) and
+apply on the user side via `west patch`. They don't redistribute Nordic source.
+`patches.yml` lists upstream versions after which each patch can be dropped.

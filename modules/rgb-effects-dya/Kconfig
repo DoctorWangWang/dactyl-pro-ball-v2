@@ -1,0 +1,65 @@
+# RGB effects (DYA) — richer WS2812 animation engine for ZMK
+# Replaces ZMK's built-in rgb_underglow (set CONFIG_ZMK_RGB_UNDERGLOW=n).
+
+menuconfig ZMK_RGB_EFFECTS_DYA
+    bool "RGB effects (DYA)"
+    select LED_STRIP
+    select ZMK_CUSTOM_SETTINGS
+    help
+      Enables a self-contained WS2812 underglow engine with more effects
+      than ZMK's built-in 4, plus runtime control (brightness / speed /
+      effect / hue / saturation) via keymap behaviors and Studio RPC.
+      State is persisted and split-synced through zmk-feature-custom-settings
+      (subsystem "rgb_effects"); enable CONFIG_ZMK_CUSTOM_SETTINGS_SPLIT_RPC_RELAY
+      on both halves to relay central changes to the peripheral.
+
+if ZMK_RGB_EFFECTS_DYA
+
+config ZMK_RGB_EFFECTS_DYA_STUDIO_RPC
+    bool "RGB effects Studio RPC (deprecated)"
+    depends on ZMK_STUDIO_RPC
+    select NANOPB
+    help
+      Deprecated: the RPC handler is no longer compiled (see CMakeLists.txt).
+      RGB control is keymap-behavior only. Kept as a Kconfig symbol so old
+      config files still parse; it has no effect on the build.
+
+config ZMK_RGB_EFFECTS_DYA_NO_STRIP
+    bool "This build has no LED strip (relay/control only)"
+    depends on ZMK_RGB_EFFECTS_DYA
+    default n
+    help
+      For a keyless dongle/receiver: keep the effect state machine and the
+      split relay (so key presses still drive the halves' strips) but do not
+      require or drive a local LED strip device.
+
+config ZMK_RGB_EFFECTS_DYA_ON_START
+    bool "Enable RGB on boot"
+    default y
+
+config ZMK_RGB_EFFECTS_DYA_BRIGHTNESS_START
+    int "Default brightness"
+    default 50
+    range 0 100
+
+config ZMK_RGB_EFFECTS_DYA_SPEED_START
+    int "Default animation speed"
+    default 3
+    range 1 10
+
+config ZMK_RGB_EFFECTS_DYA_HUE_START
+    int "Default hue"
+    default 0
+    range 0 359
+
+config ZMK_RGB_EFFECTS_DYA_SAT_START
+    int "Default saturation"
+    default 100
+    range 0 100
+
+config ZMK_RGB_EFFECTS_DYA_EFFECT_START
+    int "Default effect index"
+    default 3
+    range 0 31
+
+endif # ZMK_RGB_EFFECTS_DYA

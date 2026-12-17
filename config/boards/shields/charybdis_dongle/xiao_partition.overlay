@@ -1,0 +1,18 @@
+/*
+ * xiao_ble 分区覆盖：xiao_ble 自带 SoftDevice 布局（app @0x27000）。
+ * 仅当接收器烧的是 nosd（Adafruit 无 SoftDevice）bootloader 时才用这一份，
+ * 把 code 移到 0x1000。
+ *
+ * 注意：eyelash_nano（MS88SF2）不需要这个文件，它自带正确的 SD 布局。
+ */
+
+/delete-node/ &reserved_partition_0;
+/delete-node/ &code_partition;
+
+&flash0 {
+    partitions {
+        code_partition: partition@1000 {
+            reg = <0x00001000 0x000eb000>;
+        };
+    };
+};

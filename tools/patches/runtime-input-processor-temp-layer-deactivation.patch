@@ -1,0 +1,21 @@
+diff --git a/src/pointing/input_processor_runtime.c b/src/pointing/input_processor_runtime.c
+index 6d61ac9..a891955 100644
+--- a/src/pointing/input_processor_runtime.c
++++ b/src/pointing/input_processor_runtime.c
+@@ -1051,9 +1051,14 @@ static int runtime_processor_handle_event(const struct device *dev, struct input
+ 
+     inertia_handle_physical_event(data, is_x ? 0 : 1, event, inertia_raw_value);
+ 
+-    // Schedule deactivation after input stops
++    // Schedule deactivation after input stops.
++    // NOTE(local patch): only a real (non-zero) sample counts as input. PMW3610
++    // keeps emitting zero-motion reports in its REST modes (10 ms sample time),
++    // and those used to re-arm this timer forever -- the temp layer then only
++    // dropped once the sensor downshifted tens of seconds later. With this guard
++    // the 400 ms deactivation delay actually starts when the ball stops.
+     if (data->temp_layer_enabled && data->temp_layer_layer_active &&
+-        !data->temp_layer_keep_active) {
++        !data->temp_layer_keep_active && event->value != 0) {
+         k_work_reschedule(&data->temp_layer_deactivation_work,
+                           K_MSEC(data->temp_layer_deactivation_delay_ms));
+     }

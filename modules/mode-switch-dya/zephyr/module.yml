@@ -1,0 +1,6 @@
+name: mode-switch-dya
+build:
+  cmake: .
+  kconfig: Kconfig
+  settings:
+    dts_root: .

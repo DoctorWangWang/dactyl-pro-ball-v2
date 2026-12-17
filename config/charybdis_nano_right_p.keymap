@@ -1,0 +1,2 @@
+/* 右手 peripheral 复用 64key-3610 的键位 */
+#include "charybdis_nano.keymap"
